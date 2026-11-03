@@ -47,7 +47,7 @@ export default function ShowUnusedLoginQrCodesPage() {
   if (isLoading) return <p>Lade nicht verwendete Login QR-Codes...</p>;
 
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
+    <div className="workspace-qr-page" style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
       <h2>Nicht verwendete Authorizierungs QR-Codes</h2>
       <button onClick={() => navigate('/AdminSettingsPage')} style={{ marginBottom: '15px' }}>
         Zurück zu den Einstellungen

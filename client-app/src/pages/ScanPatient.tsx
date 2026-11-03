@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { useQrScanner } from '../hooks/useQrScanner';
 import CameraFeedback from '../components/CameraFeedback';
+import EntryLayout from '../components/EntryLayout';
+import { FiCamera, FiCheckCircle, FiMapPin } from 'react-icons/fi';
 import { verifyPatientQrCode, getUnusedPatientQrCodesDev } from '../api/endpoints';
 import { usePatientLocationStore } from '../stores/patientLocationStore';
 
@@ -69,26 +71,28 @@ export default function ScanPatient() {
   });
 
   return (
-    <div>
-      <h2>Bitte einen Patienten QR-Code scannen</h2>
+    <EntryLayout eyebrow="Patientenaufnahme" title="Patienten-Code scannen"
+      description="Halten Sie den Patienten-Code in den markierten Bereich."
+      navigation={{ to: '/RoleSelection', label: 'Einsatz wechseln', back: true }}>
+      {operationSceneId && <p className="entry-context"><FiMapPin aria-hidden="true" />{location.state?.operationSceneName || `Einsatz Nr. ${operationSceneId}`} · Triage</p>}
+      <section className="entry-card entry-scan-card" aria-labelledby="patient-scan-title">
+      <div className="entry-card-heading"><div className="entry-section-title"><FiCamera aria-hidden="true" /><h2 id="patient-scan-title">QR-Code erfassen</h2></div><p>Der Patienten-Code wird automatisch erkannt.</p></div>
       <div className="qr-scanner-wrap">
         <div id="reader" />
       </div>
-      <CameraFeedback error={cameraError} isStarting={isStarting} onRetry={retryScanner} />
-      {errorMessage && (
-        <p style={{ color: 'red', fontWeight: 'bold' }}>{errorMessage}</p>
-      )}
-      <div style={{ marginTop: '1rem' }}>
-        <button onClick={() => navigate('/RoleSelection')}>
-          Zur Rollenauswahl
-        </button>
+      <div className="entry-scan-footer">
+        <CameraFeedback error={cameraError} isStarting={isStarting} onRetry={retryScanner} />
+        {!cameraError && !isStarting && <p className="entry-scan-hint"><FiCheckCircle aria-hidden="true" />Kamera bereit.</p>}
       </div>
+      </section>
+      {errorMessage && <p className="msg-error" role="alert" style={{ marginTop: 20 }}>{errorMessage}</p>}
+      {!operationSceneId && <p className="entry-notice" role="alert" style={{ marginTop: 20 }}>Bitte wählen Sie zuerst einen Einsatzort über „Einsatz wechseln“ aus.</p>}
       {devButtonsEnabled && (
-        <>
-          {/* DEV WORKAROUND — remove before production */}
-          <div style={{ marginTop: '2rem', border: '2px dashed orange', padding: '1rem' }}>
-            <p style={{ color: 'orange', fontWeight: 'bold' }}>⚠ DEV ONLY — vor Produktion entfernen</p>
-            <select
+        <details className="entry-dev">
+          <summary>Entwicklungshilfen · nur lokal</summary>
+          <div className="entry-field">
+            <label htmlFor="dev-patient-code">Test-QR-Code</label>
+            <select id="dev-patient-code"
               value={selectedQrCode}
               onChange={(e) => setSelectedQrCode(e.target.value)}
               style={{ textAlign: 'center' }}
@@ -100,16 +104,15 @@ export default function ScanPatient() {
                 </option>
               ))}
             </select>
-            <button
+            <button className="entry-button"
               disabled={!selectedQrCode}
               onClick={() => onScanSuccess(selectedQrCode)}
             >
               Auswählen
             </button>
           </div>
-          {/* END DEV WORKAROUND */}
-        </>
+        </details>
       )}
-    </div>
+    </EntryLayout>
   );
 }

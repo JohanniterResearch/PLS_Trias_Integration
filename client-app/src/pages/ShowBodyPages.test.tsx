@@ -46,7 +46,7 @@ beforeEach(() => {
 describe('ShowBody pages preserve triage return state', () => {
   it('front page returns to the originating triage page and preserves state when switching views', async () => {
     renderAt('/ShowBodyFront', <ShowBodyFront />);
-    await screen.findByRole('heading', { name: /front/i });
+    await screen.findByRole('heading', { name: /vorderseite/i });
 
     fireEvent.click(screen.getByRole('button', { name: /zurück zur triage/i }));
     expect(navigateMock).toHaveBeenCalledWith('/TriagePage2', {
@@ -62,7 +62,7 @@ describe('ShowBody pages preserve triage return state', () => {
 
   it('back page returns to the originating triage page and preserves state when switching views', async () => {
     renderAt('/ShowBodyBack', <ShowBodyBack />, { patientId: 13, operationSceneId: 78, returnTo: '/TriagePage3', triageResult: 'gelb' });
-    await screen.findByRole('heading', { name: /back/i });
+    await screen.findByRole('heading', { name: /rückseite/i });
 
     fireEvent.click(screen.getByRole('button', { name: /zurück zur triage/i }));
     expect(navigateMock).toHaveBeenCalledWith('/TriagePage3', {

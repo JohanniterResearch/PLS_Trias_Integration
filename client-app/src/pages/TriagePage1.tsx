@@ -56,7 +56,7 @@ export default function TriagePage1() {
           <header className="triage-header">
             <p>Patient:In ID: {patientId}</p>
           </header>
-          <main className="triage-main">
+          <section className="triage-main">
             <div className="triage-actions triage-actions--two">
               <button className="triage-button" onClick={handleGreen}>
                 Patient gehfähig (ohne weitere Verletzungen)
@@ -68,7 +68,7 @@ export default function TriagePage1() {
             <button className="triage-button triage-button--danger triage-button--wide" onClick={handleBlack}>
               eindeutiges Todeszeichen
             </button>
-          </main>
+          </section>
         </>
       );
     } else if (green) {
@@ -77,10 +77,10 @@ export default function TriagePage1() {
           <header className="triage-header">
             <p>Patient:In ID: {patientId}</p>
           </header>
-          <main className="triage-main triage-main--result">
+          <section className="triage-main triage-main--result">
             <p className="triage-result triage-result--green">Patient wurde mit der Kategorie GRÜN versehen</p>
             <button className="triage-button triage-button--wide" onClick={handleNewPatient}>Nächsten Patienten laden</button>
-          </main>
+          </section>
         </>
       );
     } else if (black) {
@@ -89,10 +89,10 @@ export default function TriagePage1() {
           <header className="triage-header">
             <p>Patient:In ID: {patientId}</p>
           </header>
-          <main className="triage-main triage-main--result">
+          <section className="triage-main triage-main--result">
             <p className="triage-result triage-result--black">Patient wurde mit der Kategorie SCHWARZ versehen</p>
             <button className="triage-button triage-button--wide" onClick={handleNewPatient}>Nächsten Patienten laden</button>
-          </main>
+          </section>
         </>
       );
     }

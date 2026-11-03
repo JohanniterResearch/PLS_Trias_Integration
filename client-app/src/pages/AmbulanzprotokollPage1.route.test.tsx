@@ -61,8 +61,8 @@ it('enters the page-1 route with the patient and operation scene context', async
     </MemoryRouter>
   );
 
-  expect(await screen.findByText(/patientId: 123/)).toBeInTheDocument();
-  expect(screen.getByText(/operationSceneId: 77/)).toBeInTheDocument();
+  expect(await screen.findByText(/Patient: 123/)).toBeInTheDocument();
+  expect(screen.getByText(/Einsatz: 77/)).toBeInTheDocument();
 });
 
 it('replays a persisted signature after hydration', async () => {

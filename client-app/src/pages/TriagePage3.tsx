@@ -54,12 +54,12 @@ export default function TriagePage3() {
             <br /> nicht gehfähig
             <br /> Atmung suffizient
           </header>
-          <main className="triage-main">
+          <section className="triage-main">
             <div className="triage-actions triage-actions--two">
               <button className="triage-button" onClick={handleYellow}>Blutung Stillbar</button>
               <button className="triage-button" onClick={handleRed}>Blutung nicht stillbar</button>
             </div>
-          </main>
+          </section>
         </>
       );
     } else if (red) {
@@ -70,10 +70,10 @@ export default function TriagePage3() {
             <br /> nicht gehfähig
             <br /> Atmung
           </header>
-          <main className="triage-main triage-main--result">
+          <section className="triage-main triage-main--result">
             <p className="triage-result triage-result--red">Patient wurde mit der Kategorie ROT versehen</p>
             <button className="triage-button triage-button--wide" onClick={handleNewPatient}>Nächsten Patienten laden</button>
-          </main>
+          </section>
         </>
       );
     } else if (yellow) {
@@ -84,10 +84,10 @@ export default function TriagePage3() {
             <br /> nicht gehfähig
             <br /> Atmung
           </header>
-          <main className="triage-main triage-main--result">
+          <section className="triage-main triage-main--result">
             <p className="triage-result triage-result--yellow">Patient wurde mit der Kategorie Gelb versehen</p>
             <button className="triage-button triage-button--wide" onClick={handleNewPatient}>Nächsten Patienten laden</button>
-          </main>
+          </section>
         </>
       );
     }

@@ -51,11 +51,11 @@ export default function AmbulanzprotokollPage1() {
           <div className="ambd-toolbar__intro">
             <p className="ambd-toolbar__eyebrow">Johanniter Ambulanzprotokoll</p>
             <h1 className="ambd-toolbar__title">Seite 1</h1>
-            <p className="ambd-toolbar__copy">Papierabbild mit identischer Abschnittsreihenfolge und unverändertem Backend-Workflow.</p>
+            <p className="ambd-toolbar__copy">Dokumentation für den aktuellen Patienten.</p>
           </div>
           <div className="ambd-toolbar__meta">
-            <span className="ambd-toolbar__meta-item">patientId: {patientId ?? 'unbekannt'}</span>
-            <span className="ambd-toolbar__meta-item">operationSceneId: {operationSceneId ?? 'n/a'}</span>
+            <span className="ambd-toolbar__meta-item">Patient: {patientId ?? 'unbekannt'}</span>
+            <span className="ambd-toolbar__meta-item">Einsatz: {operationSceneId ?? 'n/a'}</span>
             <span className="ambd-toolbar__meta-item">Status: {workflow.status}</span>
             <span className="ambd-toolbar__meta-item">Sync: {workflow.syncState}</span>
             {workflow.lastSavedAt ? <span className="ambd-toolbar__meta-item">Gespeichert: {workflow.lastSavedAt}</span> : null}

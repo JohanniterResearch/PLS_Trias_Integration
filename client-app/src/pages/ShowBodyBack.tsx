@@ -49,10 +49,10 @@ const ShowBodyBack = () => {
   return (
     <div className="bodyparts-container">
       {isLoading ? (
-        <p>Loading...</p>
+        <p>Wird geladen …</p>
       ) : (
         <>
-          <h1>Back</h1>
+          <h2>Rückseite</h2>
           <svg
             className="body-svg"
             viewBox="0 0 103 202"

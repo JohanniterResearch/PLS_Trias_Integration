@@ -52,12 +52,12 @@ export default function TriagePage2() {
             Patient:In ID: {patientId}
             <br /> nicht gehfähig
           </header>
-          <main className="triage-main">
+          <section className="triage-main">
             <div className="triage-actions triage-actions--two">
               <button className="triage-button" onClick={handleNextPage}>Atmung suffizient</button>
               <button className="triage-button" onClick={handleRed}>Atmung nicht suffizient</button>
             </div>
-          </main>
+          </section>
         </>
       );
     } else {
@@ -67,10 +67,10 @@ export default function TriagePage2() {
             Patient:In ID: {patientId}
             <br /> nicht gehfähig
           </header>
-          <main className="triage-main triage-main--result">
+          <section className="triage-main triage-main--result">
             <p className="triage-result triage-result--red">Patient wurde mit der Kategorie ROT versehen</p>
             <button className="triage-button triage-button--wide" onClick={handleNewPatient}>Nächsten Patienten laden</button>
-          </main>
+          </section>
         </>
       );
     }
