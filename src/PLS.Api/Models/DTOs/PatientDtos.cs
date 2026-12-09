@@ -37,6 +37,13 @@ public class AmbulanzprotokollPage1UpsertRequest : ChangeMetadata
     // resolve individual fields through ChangedAt/FieldChangedAt instead.
     [JsonPropertyName("expectedRevision")]
     public int? ExpectedRevision { get; set; }
+
+    // Decimal accepted-change IDs, captured when each field was first edited.
+    // Null retains the legacy timestamp/revision contract; "0" means no accepted history.
+    // Draft patches require submitted fields; finalization requires the full GET map.
+    // Version-aware clients omit changedAt/fieldChangedAt; accepted changes use server time.
+    [JsonPropertyName("baseFieldVersions")]
+    public Dictionary<string, string>? BaseFieldVersions { get; set; }
 }
 
 public class AmbulanzprotokollPage1Response
@@ -62,4 +69,7 @@ public class AmbulanzprotokollPage1Response
 
     [JsonPropertyName("revision")]
     public int Revision { get; init; }
+
+    [JsonPropertyName("fieldVersions")]
+    public IReadOnlyDictionary<string, string> FieldVersions { get; init; } = new Dictionary<string, string>();
 }

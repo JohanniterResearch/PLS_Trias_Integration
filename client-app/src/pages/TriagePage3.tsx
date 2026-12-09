@@ -15,7 +15,7 @@ export default function TriagePage3() {
   const operationSceneId: number = location.state?.operationSceneId;
   const triageResult = location.state?.triageResult;
   const ensurePatientLocation = usePatientLocationStore((state) => state.ensurePatientLocation);
-  const { setTriageColor } = usePatientTriage(patientId);
+  const { setTriageColor, pending, error } = usePatientTriage(patientId);
 
   useEffect(() => {
     void ensurePatientLocation(patientId);
@@ -26,14 +26,12 @@ export default function TriagePage3() {
     setYellow(triageResult === TRIAGE_COLOR.GELB);
   }, [triageResult]);
 
-  const handleRed = () => {
-    setRed(true);
-    setTriageColor(TRIAGE_COLOR.ROT, { blutung: false });
+  const handleRed = async () => {
+    if (await setTriageColor(TRIAGE_COLOR.ROT, { blutung: false })) setRed(true);
   };
 
-  const handleYellow = () => {
-    setYellow(true);
-    setTriageColor(TRIAGE_COLOR.GELB, { blutung: true });
+  const handleYellow = async () => {
+    if (await setTriageColor(TRIAGE_COLOR.GELB, { blutung: true })) setYellow(true);
   };
 
   const handleNewPatient = () => {
@@ -56,8 +54,8 @@ export default function TriagePage3() {
           </header>
           <main className="triage-main">
             <div className="triage-actions triage-actions--two">
-              <button className="triage-button" onClick={handleYellow}>Blutung Stillbar</button>
-              <button className="triage-button" onClick={handleRed}>Blutung nicht stillbar</button>
+              <button className="triage-button" disabled={pending} onClick={handleYellow}>Blutung Stillbar</button>
+              <button className="triage-button" disabled={pending} onClick={handleRed}>Blutung nicht stillbar</button>
             </div>
           </main>
         </>
@@ -72,7 +70,7 @@ export default function TriagePage3() {
           </header>
           <main className="triage-main triage-main--result">
             <p className="triage-result triage-result--red">Patient wurde mit der Kategorie ROT versehen</p>
-            <button className="triage-button triage-button--wide" onClick={handleNewPatient}>Nächsten Patienten laden</button>
+            <button className="triage-button triage-button--wide" disabled={pending} onClick={handleNewPatient}>Nächsten Patienten laden</button>
           </main>
         </>
       );
@@ -86,7 +84,7 @@ export default function TriagePage3() {
           </header>
           <main className="triage-main triage-main--result">
             <p className="triage-result triage-result--yellow">Patient wurde mit der Kategorie Gelb versehen</p>
-            <button className="triage-button triage-button--wide" onClick={handleNewPatient}>Nächsten Patienten laden</button>
+            <button className="triage-button triage-button--wide" disabled={pending} onClick={handleNewPatient}>Nächsten Patienten laden</button>
           </main>
         </>
       );
@@ -95,13 +93,14 @@ export default function TriagePage3() {
 
   return (
     <div className="triage-page">
+      {error && <p role="alert">{error}</p>}
       {renderContent()}
       <footer className="triage-footer">
         <section className="triage-location">
           <h4>GPS Status:</h4>
           <PatientLocationStatus patientId={patientId} />
         </section>
-        <button className="triage-body-button" onClick={handleBodyClick} title="Körper markieren">
+        <button className="triage-body-button" disabled={pending} onClick={handleBodyClick} title="Körper markieren">
           <FaUserInjured aria-hidden="true" />
           <span>Körper markieren</span>
         </button>
