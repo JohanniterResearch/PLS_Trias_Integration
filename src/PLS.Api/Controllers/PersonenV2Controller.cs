@@ -213,20 +213,23 @@ public class PersonenV2Controller : ControllerBase
         if (!patientExists)
             return NotFound(new { message = "Person nicht gefunden" });
 
-        var form = await _context.AmbulanzprotokollPage1Forms
-            .AsNoTracking()
-            .FirstOrDefaultAsync(page => page.PatientId == patientId);
+        return await _changes.ExecuteAsync(patientId, async _ =>
+        {
+            var form = await _context.AmbulanzprotokollPage1Forms.AsNoTracking()
+                .FirstOrDefaultAsync(page => page.PatientId == patientId);
+            var versions = await _changes.GetFormFieldVersionsAsync(patientId);
 
-        if (form == null)
-            return Ok(CreateResponse(patientId, "draft", AmbulanzprotokollPage1Defaults.DefaultFormState, null, null, 0));
+            if (form == null)
+                return Ok(CreateResponse(patientId, "draft", AmbulanzprotokollPage1Defaults.DefaultFormState, null, null, 0, fieldVersions: versions));
 
-        return Ok(CreateResponse(
-            patientId,
-            form.Status,
-            AmbulanzprotokollPage1Defaults.MergeWithDefaultFormState(form.FormStateJson),
-            form.UpdatedAt,
-            form.FinalizedAt,
-            form.Revision));
+            return Ok(CreateResponse(
+                patientId,
+                form.Status,
+                AmbulanzprotokollPage1Defaults.MergeWithDefaultFormState(form.FormStateJson),
+                form.UpdatedAt,
+                form.FinalizedAt,
+                form.Revision, fieldVersions: versions));
+        });
     }
 
     [Authorize(Policy = "TriageWrite")]
@@ -250,6 +253,24 @@ public class PersonenV2Controller : ControllerBase
         if (fields.Any(f => f.Path == "status" || !ChangeFields.Ids.ContainsKey("form." + f.Path)))
             return BadRequest(new { message = "Unbekanntes Formularfeld" });
 
+        Dictionary<string, long>? bases = null;
+        if (request.BaseFieldVersions != null)
+        {
+            bases = new();
+            foreach (var (field, token) in request.BaseFieldVersions)
+            {
+                if (!field.StartsWith("form.", StringComparison.Ordinal) || !ChangeFields.Ids.ContainsKey(field) ||
+                    !long.TryParse(token, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var version) || version < 0)
+                    return BadRequest(new { message = "Ungültige Feldversion" });
+                bases[field] = version;
+            }
+            var requiredFields = request.Status == "finalized"
+                ? ChangeFields.Ids.Keys.Where(f => f.StartsWith("form.", StringComparison.Ordinal))
+                : fields.Select(f => "form." + f.Path);
+            if (requiredFields.Any(field => !bases.ContainsKey(field)))
+                return BadRequest(new { message = "Feldversion fehlt" });
+        }
+
         return await _changes.ExecuteAsync(patientId, async patient =>
         {
             var form = await _context.AmbulanzprotokollPage1Forms.FirstOrDefaultAsync(f => f.PatientId == patientId);
@@ -257,23 +278,36 @@ public class PersonenV2Controller : ControllerBase
             var session = _changes.Start(patientId, request, User);
 
             // Legacy revision checks remain supported. Timestamp-aware clients merge individual fields.
-            if (form != null && request.ChangedAt == null && request.FieldChangedAt == null &&
+            if (bases == null && form != null && request.ChangedAt == null && request.FieldChangedAt == null &&
                 request.ExpectedRevision != null && request.ExpectedRevision != form.Revision)
             {
                 foreach (var field in fields)
                     await session.ApplyAsync("form." + field.Path, ChangeFields.Get(current, field.Path), field.Value, patient.CreatedAt, "stale_revision");
-                return Conflict(new { message = "Veralteter Bearbeitungsstand", revision = form.Revision, rejectedChanges = session.Rejected });
+                return Conflict(new { message = "Veralteter Bearbeitungsstand", revision = form.Revision, rejectedChanges = session.Rejected, fieldVersions = await _changes.GetFormFieldVersionsAsync(patientId) });
             }
 
             if (form?.FinalizedAt != null)
             {
                 foreach (var field in fields)
-                    await session.ApplyAsync("form." + field.Path, ChangeFields.Get(current, field.Path), field.Value, patient.CreatedAt, "finalized");
+                    await session.ApplyAsync("form." + field.Path, ChangeFields.Get(current, field.Path), field.Value, patient.CreatedAt, "finalized", bases?.GetValueOrDefault("form." + field.Path));
                 if (request.Status != "finalized")
-                    await session.ApplyAsync("form.status", form.Status, request.Status, patient.CreatedAt, "finalized");
+                    await session.ApplyAsync("form.status", form.Status, request.Status, patient.CreatedAt, "finalized", bases?.GetValueOrDefault("form.status"));
                 if (session.Rejected.Count > 0)
-                    return Conflict(new { message = "Protokoll ist bereits finalisiert", revision = form.Revision, rejectedChanges = session.Rejected });
-                return Ok(CreateResponse(patientId, form.Status, form.FormStateJson, form.UpdatedAt, form.FinalizedAt, form.Revision));
+                    return Conflict(new { message = "Protokoll ist bereits finalisiert", revision = form.Revision, rejectedChanges = session.Rejected, fieldVersions = await _changes.GetFormFieldVersionsAsync(patientId) });
+                return Ok(CreateResponse(patientId, form.Status, form.FormStateJson, form.UpdatedAt, form.FinalizedAt, form.Revision, fieldVersions: await _changes.GetFormFieldVersionsAsync(patientId)));
+            }
+
+            // Finalization approves the whole document, including fields omitted from this patch.
+            if (bases != null && request.Status == "finalized")
+            {
+                var versions = await _changes.GetFormFieldVersionsAsync(patientId);
+                if (versions.Any(pair => bases[pair.Key].ToString(System.Globalization.CultureInfo.InvariantCulture) != pair.Value))
+                {
+                    foreach (var field in fields)
+                        await session.ApplyAsync("form." + field.Path, ChangeFields.Get(current, field.Path), field.Value, patient.CreatedAt, "stale_version", bases["form." + field.Path]);
+                    await session.ApplyAsync("form.status", form?.Status ?? "draft", "finalized", patient.CreatedAt, "stale_version", bases["form.status"]);
+                    return Conflict(new { message = "Veralteter Bearbeitungsstand", revision = form?.Revision ?? 0, rejectedChanges = session.Rejected, fieldVersions = versions });
+                }
             }
 
             if (form == null)
@@ -284,7 +318,7 @@ public class PersonenV2Controller : ControllerBase
             var changed = form.Id == 0;
             foreach (var field in fields)
             {
-                if (await session.ApplyAsync("form." + field.Path, ChangeFields.Get(current, field.Path), field.Value, patient.CreatedAt))
+                if (await session.ApplyAsync("form." + field.Path, ChangeFields.Get(current, field.Path), field.Value, patient.CreatedAt, expectedVersion: bases?.GetValueOrDefault("form." + field.Path)))
                 {
                     ChangeFields.Set(current, field.Path, field.Value);
                     changed = true;
@@ -293,7 +327,7 @@ public class PersonenV2Controller : ControllerBase
 
             // Do not finalize a merged document while some of the submitted edits were rejected.
             if (request.Status == "finalized" && session.Rejected.Count == 0 &&
-                await session.ApplyAsync("form.status", form.Status, request.Status, patient.CreatedAt))
+                await session.ApplyAsync("form.status", form.Status, request.Status, patient.CreatedAt, expectedVersion: bases?.GetValueOrDefault("form.status")))
             {
                 form.Status = "finalized";
                 form.FinalizedAt = DateTime.UtcNow;
@@ -305,7 +339,7 @@ public class PersonenV2Controller : ControllerBase
                 form.Revision++;
             }
             await _context.SaveChangesAsync();
-            return Ok(CreateResponse(patientId, form.Status, form.FormStateJson, form.UpdatedAt, form.FinalizedAt, form.Revision, session.Rejected));
+            return Ok(CreateResponse(patientId, form.Status, form.FormStateJson, form.UpdatedAt, form.FinalizedAt, form.Revision, session.Rejected, await _changes.GetFormFieldVersionsAsync(patientId)));
         });
     }
 
@@ -335,7 +369,8 @@ public class PersonenV2Controller : ControllerBase
         DateTime? updatedAt,
         DateTime? finalizedAt,
         int revision,
-        IReadOnlyList<RejectedChange>? rejected = null)
+        IReadOnlyList<RejectedChange>? rejected = null,
+        IReadOnlyDictionary<string, string>? fieldVersions = null)
     {
         using var document = JsonDocument.Parse(formStateJson);
 
@@ -347,7 +382,8 @@ public class PersonenV2Controller : ControllerBase
             UpdatedAt = updatedAt,
             FinalizedAt = finalizedAt,
             RejectedChanges = rejected?.Count > 0 ? rejected : null,
-            Revision = revision
+            Revision = revision,
+            FieldVersions = fieldVersions ?? new Dictionary<string, string>()
         };
     }
 }

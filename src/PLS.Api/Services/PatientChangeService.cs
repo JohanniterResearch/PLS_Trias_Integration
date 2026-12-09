@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +33,17 @@ public class PatientChangeService(PlsDbContext db)
     }
 
     public ChangeSession Start(int patientId, ChangeMetadata metadata, ClaimsPrincipal user) => new(db, patientId, metadata, user);
+
+    // Call while holding the patient lock so values and versions describe one snapshot.
+    public async Task<Dictionary<string, string>> GetFormFieldVersionsAsync(int patientId)
+    {
+        var latest = await db.PatientChanges.AsNoTracking()
+            .Where(c => c.PatientId == patientId && c.Accepted)
+            .GroupBy(c => c.FieldId)
+            .Select(g => new { FieldId = g.Key, Id = g.Max(c => c.Id) }).ToDictionaryAsync(c => c.FieldId, c => c.Id);
+        return ChangeFields.Ids.Where(p => p.Key.StartsWith("form.", StringComparison.Ordinal))
+            .ToDictionary(p => p.Key, p => latest.GetValueOrDefault(p.Value).ToString(CultureInfo.InvariantCulture));
+    }
 }
 
 public class ChangeSession(PlsDbContext db, int patientId, ChangeMetadata metadata, ClaimsPrincipal user)
@@ -39,19 +51,22 @@ public class ChangeSession(PlsDbContext db, int patientId, ChangeMetadata metada
     private readonly DateTime receivedAt = DateTime.UtcNow;
     public List<RejectedChange> Rejected { get; } = new();
 
-    public async Task<bool> ApplyAsync(string field, object? current, object? requested, DateTime? baseline, string? blockedReason = null)
+    public async Task<bool> ApplyAsync(string field, object? current, object? requested, DateTime? baseline, string? blockedReason = null, long? expectedVersion = null)
     {
         var fieldId = ChangeFields.Ids[field];
         var timestamp = metadata.FieldChangedAt != null && metadata.FieldChangedAt.TryGetValue(field, out var fieldTime)
             ? fieldTime.UtcDateTime : metadata.ChangedAt?.UtcDateTime ?? receivedAt;
-        var changedAt = NormalizeTime(timestamp);
+        // Version-aware clients use causal bases, with server time retained for legacy clocks.
+        var changedAt = NormalizeTime(expectedVersion.HasValue ? receivedAt : timestamp);
         var previousJson = JsonSerializer.Serialize(current);
         var requestedJson = JsonSerializer.Serialize(requested);
-        var latestTime = await db.PatientChanges.AsNoTracking()
-            .Where(c => c.PatientId == patientId && c.FieldId == fieldId && c.Accepted)
-            .OrderByDescending(c => c.ChangedAt).ThenByDescending(c => c.Id)
-            .Select(c => (DateTime?)c.ChangedAt).FirstOrDefaultAsync();
-        var previousTime = latestTime ?? baseline;
+        var acceptedChanges = db.PatientChanges.AsNoTracking()
+            .Where(c => c.PatientId == patientId && c.FieldId == fieldId && c.Accepted);
+        var ordered = expectedVersion.HasValue
+            ? acceptedChanges.OrderByDescending(c => c.Id)
+            : acceptedChanges.OrderByDescending(c => c.ChangedAt).ThenByDescending(c => c.Id);
+        var latest = await ordered.Select(c => new { c.Id, c.ChangedAt }).FirstOrDefaultAsync();
+        var previousTime = latest?.ChangedAt ?? baseline;
         if (previousTime.HasValue) previousTime = DateTime.SpecifyKind(previousTime.Value, DateTimeKind.Utc);
         // The patient lock also protects this duplicate check; JSON values are compared structurally.
         var candidates = await db.PatientChanges.AsNoTracking()
@@ -61,7 +76,12 @@ public class ChangeSession(PlsDbContext db, int patientId, ChangeMetadata metada
             JsonNode.DeepEquals(JsonNode.Parse(c.Value), JsonNode.Parse(requestedJson)));
         var sameValue = JsonNode.DeepEquals(JsonNode.Parse(previousJson), JsonNode.Parse(requestedJson));
         var reason = Decide(changedAt, previousTime, sameValue, blockedReason);
-        if (replay != null)
+        if (expectedVersion.HasValue)
+        {
+            var latestVersion = latest?.Id ?? 0;
+            reason = sameValue ? "unchanged" : blockedReason ?? (latestVersion == expectedVersion.Value ? "accepted" : "stale_version");
+        }
+        if (!expectedVersion.HasValue && replay != null)
         {
             // A retry needs no new audit row, but a formerly accepted value may now be superseded.
             var replayReason = replay.Accepted ? reason : replay.Reason;

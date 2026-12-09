@@ -24,17 +24,13 @@ export function patchFields(state: Page1State, fields: Record<string, PendingPag
   return next;
 }
 
-export function pendingPayload(fields: Record<string, PendingPage1Field>, finalizeAt: string | null) {
+export function pendingPayload(fields: Record<string, PendingPage1Field>, finalizeAt: string | null, versions: Record<string, string>) {
   const formState: Record<string, unknown> = {};
-  const fieldChangedAt: Record<string, string> = {};
+  const baseFieldVersions: Record<string, string> = finalizeAt ? { ...versions } : {};
   for (const [path, entry] of Object.entries(fields)) {
+    if (entry.baseVersion === undefined) throw new Error('Unbekannter Bearbeitungsstand');
     setPath(formState, path, entry.value);
-    fieldChangedAt[`form.${path}`] = entry.changedAt;
+    baseFieldVersions[`form.${path}`] = entry.baseVersion;
   }
-  if (finalizeAt) fieldChangedAt['form.status'] = finalizeAt;
-  return {
-    formState, fieldChangedAt,
-    changedAt: finalizeAt ?? Object.values(fields).map(p => p.changedAt).sort().at(-1)!,
-    status: finalizeAt ? 'finalized' as const : 'draft' as const,
-  };
+  return { formState, baseFieldVersions, status: finalizeAt ? 'finalized' as const : 'draft' as const };
 }
