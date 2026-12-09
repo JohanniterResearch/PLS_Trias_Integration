@@ -26,7 +26,7 @@ function downloadJson(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-export default function AmbulanzprotokollPage1() {
+function AmbulanzprotokollPage1Content() {
   const { patientId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -62,19 +62,27 @@ export default function AmbulanzprotokollPage1() {
           </div>
           <div className="ambd-toolbar__actions">
             <button className="ambd-toolbar__button" onClick={() => navigate('/SituationRoomTable', { state: operationSceneId === null ? undefined : { operationSceneId } })} type="button">Zurück</button>
-            <button className="ambd-toolbar__button" onClick={() => window.print()} type="button">Drucken</button>
-            <button className="ambd-toolbar__button" onClick={() => downloadJson(`ambulanzprotokoll-page1-${patientId ?? 'draft'}.json`, workflow.exportJson)} type="button">Export JSON</button>
-            <button className="ambd-toolbar__button ambd-toolbar__button--primary" onClick={() => void workflow.finalize()} type="button">Finalisieren</button>
+            {!workflow.accessDenied && workflow.syncState !== 'loading' && <button className="ambd-toolbar__button" onClick={() => window.print()} type="button">Drucken</button>}
+            {!workflow.accessDenied && workflow.syncState !== 'loading' && <button className="ambd-toolbar__button" onClick={() => downloadJson(`ambulanzprotokoll-page1-${patientId ?? 'draft'}.json`, workflow.exportJson)} type="button">Export JSON</button>}
+            {!workflow.accessDenied && workflow.syncState !== 'loading' && <button className="ambd-toolbar__button ambd-toolbar__button--primary" onClick={() => void workflow.finalize()} type="button">Finalisieren</button>}
           </div>
         </header>
 
         {workflow.errorMessage ? <p className="ambd-error" role="alert">{workflow.errorMessage}</p> : null}
-        {workflow.validationWarnings.length > 0 ? <div className="ambd-warning" role="status">
+        {workflow.recoveryRecords.length > 0 ? <div className="ambd-warning" role="status">
+          <strong>Gesicherte lokale Änderungen</strong>
+          <p>Verworfene Angaben sind separat gespeichert. Exportieren und mit dem gültigen Protokoll abgleichen.</p>
+          <button className="ambd-toolbar__button" type="button" onClick={() => downloadJson(
+            `ambulanzprotokoll-page1-${patientId ?? 'draft'}-wiederherstellung.json`,
+            JSON.stringify(workflow.recoveryRecords, null, 2),
+          )}>Wiederherstellung exportieren</button>
+        </div> : null}
+        {!workflow.accessDenied && workflow.syncState !== 'loading' && workflow.validationWarnings.length > 0 ? <div className="ambd-warning" role="status">
           <strong>Hinweise zur Finalisierung</strong>
           <ul>{workflow.validationWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
         </div> : null}
 
-        <div className="ambd-paper-wrap">
+        {!workflow.accessDenied && workflow.syncState !== 'loading' && <div className="ambd-paper-wrap">
           <div className="ambd-page" aria-label="Johanniter Ambulanzprotokoll Seite 1">
             <BrandHeader />
             <IncidentHeader form={workflow.form} />
@@ -86,8 +94,14 @@ export default function AmbulanzprotokollPage1() {
             <MeasuresZone form={workflow.form} />
             <FooterZone draft={draft} form={workflow.form} onSignatureChange={workflow.setSignature} />
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   </>;
+}
+
+export default function AmbulanzprotokollPage1() {
+  const { patientId } = useParams();
+  const { token } = useAuthStore();
+  return <AmbulanzprotokollPage1Content key={`${patientId}:${token}`} />;
 }

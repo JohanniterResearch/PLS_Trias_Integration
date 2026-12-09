@@ -1,5 +1,4 @@
 import client from './client';
-import { changeMetadata } from './changeMetadata';
 import type { AuthResponse, Patient, OperationScene, BodyParts, GenerateQrCodesResponse } from '../types';
 import type { TriageColor } from '../types/triageColor';
 
@@ -24,24 +23,33 @@ export const getPersons = (operationSceneId: number, token: string) =>
 export const updateTriageColor = (patientId: number, data: {
   triageColor?: TriageColor; respiration?: boolean; blutung?: boolean;
 }, token: string) =>
-  client.post(`/v2/persons/${patientId}/update-triage-color`, { ...data, ...changeMetadata() }, { headers: { Authorization: `Bearer ${token}` } });
+  client.post(`/v2/persons/${patientId}/update-triage-color`, data, { headers: { Authorization: `Bearer ${token}` } });
 
 export const updateRespiration = (patientId: number, data: {
   respiration: boolean;
 }, token: string) =>
-  client.post(`/v2/persons/${patientId}/respiration`, { ...data, ...changeMetadata() }, { headers: { Authorization: `Bearer ${token}` } });
+  client.post(`/v2/persons/${patientId}/respiration`, data, { headers: { Authorization: `Bearer ${token}` } });
 
 export const updatePatientLocation = (patientId: number, data: {
   lat: number; lng: number;
 }, token: string) =>
-  client.post(`/v2/persons/${patientId}/location`, { ...data, ...changeMetadata() }, { headers: { Authorization: `Bearer ${token}` } });
+  client.post(`/v2/persons/${patientId}/location`, data, { headers: { Authorization: `Bearer ${token}` } });
 
 export const verifyPatientQrCode = (qr_code: string, operationSceneId: number, token: string) =>
   client.post<{ patientId: number }>('/v2/verify-patient-qr-code', { qr_code, operationSceneId }, { headers: { Authorization: `Bearer ${token}` } });
 
 // Body Parts
-export const saveBodyPart = (bodyPartId: string, isClicked: number, idpatient: number, token: string) =>
-  client.put('/save-body-part', { bodyPartId, isClicked: Number(isClicked), idpatient, ...changeMetadata() }, { headers: { Authorization: `Bearer ${token}` } });
+const bodyPartWrites = new Map<string, Promise<unknown>>();
+export const saveBodyPart = (bodyPartId: string, isClicked: number, idpatient: number, token: string) => {
+  const key = `${idpatient}:${bodyPartId}`;
+  const previous = bodyPartWrites.get(key) ?? Promise.resolve();
+  const request = previous.catch(() => undefined).then(() => client.put('/save-body-part',
+    { bodyPartId, isClicked: Number(isClicked), idpatient },
+    { headers: { Authorization: `Bearer ${token}` } }));
+  bodyPartWrites.set(key, request);
+  void request.finally(() => { if (bodyPartWrites.get(key) === request) bodyPartWrites.delete(key); }).catch(() => undefined);
+  return request;
+};
 
 export const getBodyParts = (idpatient: number, token: string) =>
   client.get<BodyParts>(`/get-body-parts?idpatient=${idpatient}`, { headers: { Authorization: `Bearer ${token}` } });

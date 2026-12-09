@@ -1,59 +1,53 @@
 # Änderungen an Patientendaten
 
-Wenn mehrere Geräte denselben Patienten bearbeiten, entscheidet die ursprüngliche
-Bearbeitungszeit je Feld, welcher Wert gilt. Das betrifft Triage, Atmung, Position,
-Körperregionen und Seite 1 des Ambulanzprotokolls.
+## Aktuelle Clients
 
-## Regeln beim Speichern
-
-- Eine neuere Bearbeitungszeit gewinnt. Änderungen an anderen Feldern bleiben erhalten.
-- Bei gleicher Zeit und unterschiedlichem Wert bleibt der gespeicherte Wert bestehen.
-- Identische Wiederholungen erzeugen keinen zusätzlichen Historieneintrag.
-  Ist ihr früher akzeptierter Wert inzwischen überholt, erhält das Gerät dennoch
-  eine Konfliktmeldung mit dem aktuell gültigen Wert.
-- Nicht gesendete Felder bleiben unverändert. Ein ausdrücklich gesendetes `null`,
-  `false`, `0` oder ein leerer Wert wird als Eingabe behandelt.
-- Listen im Formular werden jeweils als Ganzes ersetzt. Jede Region der
-  Triage-Körperkarte wird einzeln geprüft; Breiten- und Längengrad bilden ein Positionsfeld.
-- Finalisierte Protokolle sind unveränderbar. Werden bei einer Finalisierung
-  Feldänderungen verworfen, bleibt das noch offene Protokoll ein Entwurf.
-  Auch eine während des Speicherns wartende Finalisierung wird bei einem Konflikt
-  abgebrochen. Nach Prüfung des gültigen Standes muss erneut finalisiert werden.
-
-Vergleich, Speicherung und Audit-Eintrag erfolgen innerhalb einer Transaktion
-mit Patientensperre. Verworfene Änderungen werden als `rejectedChanges` mit Grund
-und gültigem Wert zurückgegeben und im Frontend angezeigt.
-Für ein Feld ohne akzeptierte Historie gilt die Patientenerstellungszeit als
-Ausgangszeit. Ein später angelegtes Formular oder eine Körperkarte blockiert
-dadurch keine unabhängige, bereits zuvor bearbeitete Eingabe.
-
-## Bearbeitungszeiten und Teilupdates
-
-Der Client sendet nur geänderte Felder und deren ursprüngliche Bearbeitungszeit
-in UTC. Beispiel für einen Formularrequest:
+Seite 1 des Ambulanzprotokolls verwendet serverseitige Feldversionen für die
+Zusammenführung. GET liefert `fieldVersions` mit einem Dezimalstring je Feld;
+`"0"` bedeutet, dass noch keine akzeptierte Änderung für das Feld vorhanden ist.
+Ein Entwurf sendet nur geänderte Felder mit den Versionen, auf deren Grundlage
+sie bearbeitet wurden:
 
 ```json
 {
   "status": "draft",
-  "changedAt": "2026-11-03T10:05:23.417Z",
-  "fieldChangedAt": {
-    "form.patient.vorname": "2026-11-03T10:05:23.417Z"
-  },
-  "formState": {
-    "patient": { "vorname": "Anna" }
-  }
+  "baseFieldVersions": { "form.patient.vorname": "0" },
+  "formState": { "patient": { "vorname": "Anna" } }
 }
 ```
 
-`fieldChangedAt` gibt die Zeit einzelner Felder an; `changedAt` dient als Ersatzwert.
-Ohne beide Angaben verwendet das Backend die Serverzeit. Für korrektes Verhalten
-bei verspäteten Übertragungen muss der Client die ursprüngliche Zeit beibehalten.
-Das Formular sichert ausstehende Änderungen samt Zeiten lokal, auch über einen Reload
-hinweg. Die separate Triage-Körperkarte besitzt keine dauerhafte Offline-Warteschlange.
+Das Backend vergleicht Feldstand und Version innerhalb der Patientensperre.
+Ein zwischenzeitlich geändertes Feld mit abweichendem Wert wird mit
+`rejectedChanges` und `stale_version` abgelehnt; andere Felder können gespeichert
+werden. Listen gelten als ein Feld. Bei Finalisierung muss der Client die Versionen
+aller Felder des geprüften Stands senden. Ein veralteter Stand verhindert die
+Finalisierung; finalisierte Protokolle bleiben unveränderbar.
 
-Die Geräteuhren müssen stimmen. Zeiten, die mehr als fünf Minuten vor der Serverzeit
-liegen, werden mit HTTP 400 abgewiesen. Die vorhandenen `updated_at`-Spalten enthalten
-weiterhin die serverseitige Speicherzeit und entscheiden nicht über Feldkonflikte.
+Offline-Änderungen und ihre Basisversionen bleiben lokal gespeichert. Verworfene
+Angaben sowie ältere Entwürfe ohne verlässliche Basis werden getrennt zur
+Wiederherstellung gesichert und können im Formular als JSON exportiert werden.
+Sie werden nicht automatisch gegen einen unbekannten Serverstand überschrieben.
+Der neue Client benötigt die API mit `fieldVersions`; solange diese fehlt, bleiben
+Änderungen lokal. Die API muss daher vor dem Client aktualisiert werden.
+
+Triage, Atmung, Position und die separate Triage-Körperkarte sind unmittelbare
+Online-Schreibvorgänge. Der aktuelle Client überlässt ihre Zeitvergabe dem Server.
+Aufeinanderfolgende Änderungen derselben Körperregion werden im Client serialisiert.
+Die separate Körperkarte hat keine dauerhafte Offline-Warteschlange.
+
+## Ältere Clients
+
+Ältere Clients können weiterhin `changedAt` und `fieldChangedAt` senden. Für sie
+entscheidet die Bearbeitungszeit über Feldkonflikte; falsche Geräteuhren können
+Änderungen zurückweisen oder spätere Änderungen blockieren. Mehr als fünf Minuten
+in der Zukunft liegende Zeitangaben werden mit HTTP 400 abgewiesen. Bereits
+akzeptierte zukünftige Zeitstempel werden durch die Umstellung nicht repariert.
+Zeitbasierte Clients müssen daher aktualisiert werden; eine etwaige Korrektur von
+Bestandsdaten erfordert eine gesonderte Prüfung.
+
+Vergleich, Speicherung und Historieneintrag erfolgen innerhalb einer Transaktion
+mit Patientensperre. Nicht gesendete Felder bleiben unverändert; explizite leere
+Werte werden als Eingabe behandelt. Verworfene Änderungen werden angezeigt.
 
 ## Änderungsverlauf
 
@@ -64,14 +58,14 @@ Aktuelle Werte stehen in den bestehenden Fachtabellen. Die gemeinsame Tabelle
 | --- | --- |
 | `Id`, `PatientId`, `FieldId` | Eintrag, Patient und betroffenes Feld |
 | `Value` | Übermittelter Wert als JSON, auch bei Ablehnung |
-| `ChangedAt` | Ursprüngliche Bearbeitungszeit |
+| `ChangedAt` | Serverzeit bei versionsbasierten Änderungen; sonst übermittelte Bearbeitungszeit |
 | `ReceivedAt` | Serverzeit beim Beginn der Verarbeitungssitzung |
 | `Accepted`, `Reason` | Entscheidung und Begründung |
 | `ActorId`, `DeviceId` | Identität aus der Anmeldung und optionale Gerätekennung |
 
 Die festen Feldnummern stehen in `ChangeFields.cs` und dürfen nicht für andere
-Felder wiederverwendet werden. Wiederholungen werden über Patient, Feld, Zeit und
-inhaltlich gleichen Wert erkannt. Ein gemeinsam verwendeter QR-Login identifiziert
+Felder wiederverwendet werden. Versionsbasierte identische Wiederholungen ändern den Feldstand nicht.
+Ältere zeitbasierte Clients erkennen Wiederholungen über Patient, Feld, Zeit und Wert. Ein gemeinsam verwendeter QR-Login identifiziert
 keinen einzelnen Sanitäter. Die aktuelle Clientanbindung sendet keine `deviceId`.
 
 Die Historie ist mit derselben Patienten- und Einsatzberechtigung wie beim Bearbeiten
