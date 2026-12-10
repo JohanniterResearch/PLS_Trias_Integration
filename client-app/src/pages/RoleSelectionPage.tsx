@@ -69,7 +69,7 @@ export default function RoleSelectionPage() {
   return (
     <EntryLayout eyebrow="Ihr Einsatz" title="Einsatz starten"
       description="Wählen Sie Ihren Einsatzort und die Funktion, in der Sie arbeiten."
-      navigation={{ to: '/qrAuthenticator', label: 'Zur Anmeldung', back: true }}>
+      navigation={{ to: '/AdminLandingPage', label: 'Zur Admin-Anmeldung', back: true }}>
       <section className="entry-card" aria-label="Einsatz auswählen" aria-busy={loading || submitting}>
         {loading ? <p role="status">Einsatzorte werden geladen …</p> : (
           <>
@@ -106,6 +106,7 @@ export default function RoleSelectionPage() {
                 <button type="submit" className="entry-button entry-button--primary" disabled={submitting || !selectedOperationScene || !selectedRole}>
                   {submitting ? 'Einsatz wird geöffnet …' : 'Einsatz öffnen'}<FiArrowRight aria-hidden="true" />
                 </button>
+                <Link to="/AdminLandingPage" className="entry-button">Zur Admin-Anmeldung</Link>
               </form>
             )}
           </>

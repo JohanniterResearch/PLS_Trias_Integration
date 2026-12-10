@@ -141,3 +141,8 @@
 @media (max-width: 900px) { .workspace-mobile-brand { display: block; color: var(--accent); font-size: 23px; font-weight: 800; letter-spacing: -1px; margin-right: auto; } }
 .workspace .leaflet-container { isolation: isolate; z-index: 0; }
 .workspace .entry-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: #536c79; font-size: 14px; margin-bottom: 16px; }
+
+.workspace--classic-flow .workspace-header { position: static; justify-content: flex-start; }
+.workspace--classic-flow .workspace-main { max-width: 1600px; }
+.workspace-breadcrumb a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.workspace-breadcrumb a:hover { color: var(--accent); }
