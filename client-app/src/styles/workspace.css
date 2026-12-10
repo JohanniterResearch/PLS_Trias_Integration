@@ -149,3 +149,10 @@
 
 .workspace .auth-card p { color: var(--text-muted) !important; }
 .workspace .auth-card .msg-error { color: #a01e2b !important; }
+
+@media (max-width: 900px) {
+  .workspace--classic-flow .workspace-header { flex-wrap: wrap; }
+  .workspace--classic-flow .workspace-breadcrumb { display: flex; flex-wrap: wrap; width: 100%; }
+}
+
+.workspace--classic-flow .auth-card { margin-left: auto; margin-right: auto; }
