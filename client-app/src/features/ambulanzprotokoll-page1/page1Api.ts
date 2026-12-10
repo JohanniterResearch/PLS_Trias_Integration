@@ -1,12 +1,13 @@
 import client from '../../api/client';
-import type { Page1PersistedRecord, Page1State } from './page1State';
+import type { Page1PersistedRecord } from './page1State';
 
 export interface Page1SavePayload {
-  formState: Page1State;
+  formState: Record<string, unknown>;
+  baseFieldVersions: Record<string, string>;
   status: 'draft' | 'finalized';
 }
 
-export type Page1ServerRecord = Omit<Page1PersistedRecord, 'operationSceneId'>;
+export type Page1ServerRecord = Omit<Page1PersistedRecord, 'operationSceneId'> & { fieldVersions?: Record<string, string> };
 
 export const getPage1 = (patientId: number, token?: string) =>
   client.get<Page1ServerRecord | null>(`/v2/persons/${patientId}/ambulanzprotokoll-page1`, {

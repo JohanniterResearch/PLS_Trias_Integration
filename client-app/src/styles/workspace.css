@@ -146,3 +146,6 @@
 .workspace--classic-flow .workspace-main { max-width: 1600px; }
 .workspace-breadcrumb a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .workspace-breadcrumb a:hover { color: var(--accent); }
+
+.workspace .auth-card p { color: var(--text-muted) !important; }
+.workspace .auth-card .msg-error { color: #a01e2b !important; }

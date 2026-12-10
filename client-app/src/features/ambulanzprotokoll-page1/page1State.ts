@@ -128,7 +128,30 @@ export interface Page1State {
 
 export type Page1RecordStatus = 'draft' | 'finalized';
 
+export interface PendingPage1Field {
+  baseVersion?: string;
+  value: unknown;
+  changedAt: string;
+}
+
+export interface Page1RecoveryRecord {
+  patientId: number;
+  operationSceneId: number | null;
+  recoveredAt: string;
+  submittedState: Page1State;
+  submittedFields: Record<string, PendingPage1Field>;
+  pendingFields: Record<string, PendingPage1Field>;
+  requestedFinalizeAt: string | null;
+  rejectedChanges: unknown[];
+}
+
 export interface Page1PersistedRecord {
+  fieldVersions?: Record<string, string>;
+  legacyDraft?: { formState: Page1State; updatedAt: string; status: Page1RecordStatus; finalizedAt: string | null };
+  pendingFields?: Record<string, PendingPage1Field>;
+  pendingFinalizeAt?: string | null;
+  pendingFinalizeVersions?: Record<string, string>;
+  rejectedChanges?: import('../../api/changeMetadata').RejectedChange[];
   patientId: number;
   operationSceneId?: number | null;
   status: Page1RecordStatus;

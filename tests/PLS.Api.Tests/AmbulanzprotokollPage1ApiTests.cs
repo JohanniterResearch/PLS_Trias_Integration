@@ -192,7 +192,7 @@ public class AmbulanzprotokollPage1ApiTests
         var getPayload = await getResponse.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>();
         Assert.NotNull(getPayload);
         Assert.Equal(
-            ["finalizedAt", "formState", "patientId", "revision", "status", "updatedAt"],
+            ["fieldVersions", "finalizedAt", "formState", "patientId", "revision", "status", "updatedAt"],
             getPayload.Keys.OrderBy(key => key).ToArray());
 
         var putRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/v2/persons/{patientId}/ambulanzprotokoll-page1")
@@ -210,7 +210,7 @@ public class AmbulanzprotokollPage1ApiTests
         var putPayload = await putResponse.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>();
         Assert.NotNull(putPayload);
         Assert.Equal(
-            ["finalizedAt", "formState", "patientId", "revision", "status", "updatedAt"],
+            ["fieldVersions", "finalizedAt", "formState", "patientId", "revision", "status", "updatedAt"],
             putPayload.Keys.OrderBy(key => key).ToArray());
     }
 
@@ -396,6 +396,151 @@ public class AmbulanzprotokollPage1ApiTests
 
         var stored = await GetFormStateAsync(token, patientId);
         Assert.Equal(winnerName, stored.GetProperty("incident").GetProperty("ambulanzort").GetString());
+    }
+
+    [Fact]
+    public async Task VersionedFields_IgnorePastClock_RejectStaleFields_AndKeepRetriesStable()
+    {
+        var token = await GetAdminTokenAsync();
+        var patientId = await CreatePatientAsync(token);
+        var initial = await GetRecordAsync(token, patientId);
+        var bases = initial.GetProperty("fieldVersions").Deserialize<Dictionary<string, string>>()!;
+        Assert.All(bases.Values, version => Assert.Equal("0", version));
+
+        var firstRequest = new
+        {
+            formState = new { patient = new { vorname = "First" } },
+            baseFieldVersions = bases,
+            changedAt = "2000-01-01T00:00:00Z"
+        };
+        var first = await PutRawAsync(token, patientId, firstRequest);
+        first.EnsureSuccessStatusCode();
+        var firstRecord = await first.Content.ReadFromJsonAsync<JsonElement>();
+        var acceptedVersion = firstRecord.GetProperty("fieldVersions").GetProperty("form.patient.vorname").GetString();
+        Assert.NotEqual("0", acceptedVersion);
+        Assert.Equal("First", firstRecord.GetProperty("formState").GetProperty("patient").GetProperty("vorname").GetString());
+
+        var retry = await PutRawAsync(token, patientId, firstRequest);
+        retry.EnsureSuccessStatusCode();
+        var retried = await retry.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(acceptedVersion, retried.GetProperty("fieldVersions").GetProperty("form.patient.vorname").GetString());
+        Assert.Equal(firstRecord.GetProperty("revision").GetInt32(), retried.GetProperty("revision").GetInt32());
+
+        var conflict = await PutRawAsync(token, patientId, new
+        {
+            formState = new { patient = new { vorname = "Rejected", familienname = "Independent" } },
+            baseFieldVersions = bases
+        });
+        conflict.EnsureSuccessStatusCode();
+        var merged = await conflict.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("First", merged.GetProperty("formState").GetProperty("patient").GetProperty("vorname").GetString());
+        Assert.Equal("Independent", merged.GetProperty("formState").GetProperty("patient").GetProperty("familienname").GetString());
+        Assert.Equal("stale_version", merged.GetProperty("rejectedChanges")[0].GetProperty("reason").GetString());
+        Assert.Equal(acceptedVersion, merged.GetProperty("fieldVersions").GetProperty("form.patient.vorname").GetString());
+        var fetched = await GetRecordAsync(token, patientId);
+        Assert.Equal(merged.GetProperty("fieldVersions").GetRawText(), fetched.GetProperty("fieldVersions").GetRawText());
+    }
+
+    [Fact]
+    public async Task VersionedConcurrentWriters_OneWins_AndLegacyWriteInvalidatesItsToken()
+    {
+        var token = await GetAdminTokenAsync();
+        var patientId = await CreatePatientAsync(token);
+        var bases = new Dictionary<string, string> { ["form.patient.vorname"] = "0" };
+        var results = await Task.WhenAll(new[] { "One", "Two" }.Select(value => PutRawAsync(token, patientId, new
+        {
+            formState = new { patient = new { vorname = value } }, baseFieldVersions = bases
+        })));
+        var records = await Task.WhenAll(results.Select(async result =>
+        {
+            result.EnsureSuccessStatusCode();
+            return await result.Content.ReadFromJsonAsync<JsonElement>();
+        }));
+        Assert.Single(records, record => record.TryGetProperty("rejectedChanges", out _));
+        var beforeLegacy = await GetRecordAsync(token, patientId);
+        var staleBases = beforeLegacy.GetProperty("fieldVersions").Deserialize<Dictionary<string, string>>()!;
+        await PutFormStateAsync(token, patientId, "draft", new { patient = new { vorname = "Legacy" } });
+        var response = await PutRawAsync(token, patientId, new
+        {
+            formState = new { patient = new { vorname = "Stale" } }, baseFieldVersions = staleBases
+        });
+        response.EnsureSuccessStatusCode();
+        var rejected = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Legacy", rejected.GetProperty("formState").GetProperty("patient").GetProperty("vorname").GetString());
+        Assert.Equal("stale_version", rejected.GetProperty("rejectedChanges")[0].GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task VersionedFinalization_RequiresCompleteCurrentSnapshot_AndRemainsImmutable()
+    {
+        var token = await GetAdminTokenAsync();
+        var patientId = await CreatePatientAsync(token);
+        var initial = await GetRecordAsync(token, patientId);
+        var bases = initial.GetProperty("fieldVersions").Deserialize<Dictionary<string, string>>()!;
+        await PutFormStateAsync(token, patientId, "draft", new { patient = new { vorname = "Remote" } });
+        var stale = await PutRawAsync(token, patientId, new
+        {
+            status = "finalized", formState = new { patient = new { familienname = "Unapplied" } }, baseFieldVersions = bases
+        });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var staleResponse = await stale.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains(staleResponse.GetProperty("rejectedChanges").EnumerateArray(),
+            rejected => rejected.GetProperty("field").GetString() == "form.patient.familienname" && rejected.GetProperty("reason").GetString() == "stale_version");
+        var afterConflict = await GetRecordAsync(token, patientId);
+        Assert.Equal("draft", afterConflict.GetProperty("status").GetString());
+        Assert.NotEqual("Unapplied", afterConflict.GetProperty("formState").GetProperty("patient").GetProperty("familienname").GetString());
+        var currentBases = afterConflict.GetProperty("fieldVersions").Deserialize<Dictionary<string, string>>()!;
+        var finalizeRequest = new { status = "finalized", formState = new { }, baseFieldVersions = currentBases };
+        var finalized = await PutRawAsync(token, patientId, finalizeRequest);
+        finalized.EnsureSuccessStatusCode();
+        var finalizedRecord = await finalized.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("finalized", finalizedRecord.GetProperty("status").GetString());
+        var retry = await PutRawAsync(token, patientId, finalizeRequest);
+        retry.EnsureSuccessStatusCode();
+        var retried = await retry.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(finalizedRecord.GetProperty("fieldVersions").GetRawText(), retried.GetProperty("fieldVersions").GetRawText());
+        var rejected = await PutRawAsync(token, patientId, new
+        {
+            formState = new { patient = new { vorname = "Forbidden" } }, baseFieldVersions = currentBases
+        });
+        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("1.5")]
+    [InlineData("9223372036854775808")]
+    [InlineData("garbage")]
+    public async Task VersionedFields_RejectInvalidVersions(string version)
+    {
+        var token = await GetAdminTokenAsync();
+        var patientId = await CreatePatientAsync(token);
+        var response = await PutRawAsync(token, patientId, new
+        {
+            formState = new { patient = new { vorname = "Invalid" } },
+            baseFieldVersions = new Dictionary<string, string> { ["form.patient.vorname"] = version }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var missing = await PutRawAsync(token, patientId, new
+        {
+            formState = new { patient = new { vorname = "Invalid" } }, baseFieldVersions = new { }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        var incompleteFinalize = await PutRawAsync(token, patientId, new
+        {
+            status = "finalized", formState = new { },
+            baseFieldVersions = new Dictionary<string, string> { ["form.status"] = "0" }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, incompleteFinalize.StatusCode);
+    }
+
+    private async Task<JsonElement> GetRecordAsync(string token, int patientId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v2/persons/{patientId}/ambulanzprotokoll-page1");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await _client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     private async Task<HttpResponseMessage> PutRawAsync(string token, int patientId, object body)

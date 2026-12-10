@@ -50,14 +50,14 @@ function renderAt(path: string, element: ReactElement, state: Record<string, unk
 
 beforeEach(() => {
   cleanup();
-  setTriageColorMock.mockReset();
-  setRespirationMock.mockReset();
+  setTriageColorMock.mockReset().mockResolvedValue(true);
+  setRespirationMock.mockReset().mockResolvedValue(true);
   navigateMock.mockReset();
   ensurePatientLocationMock.mockReset();
 });
 
 describe('Triage pages use shared triage contract', () => {
-  it('TriagePage1 assigns canonical green and black values', () => {
+  it('TriagePage1 assigns canonical green and black values', async () => {
     renderAt('/TriagePage1', <TriagePage1 />);
 
     expect(ensurePatientLocationMock).toHaveBeenCalledWith(12);
@@ -65,7 +65,8 @@ describe('Triage pages use shared triage contract', () => {
     fireEvent.click(screen.getByRole('button', { name: /patient gehfähig/i }));
     expect(setTriageColorMock).toHaveBeenCalledWith(TRIAGE_COLOR.GRUEN);
 
-    setTriageColorMock.mockReset();
+    cleanup();
+    setTriageColorMock.mockClear();
     renderAt('/TriagePage1', <TriagePage1 />, { patientId: 13, operationSceneId: 77 });
     fireEvent.click(screen.getByRole('button', { name: /eindeutiges todeszeichen/i }));
     expect(setTriageColorMock).toHaveBeenCalledWith(TRIAGE_COLOR.SCHWARZ);
@@ -80,7 +81,7 @@ describe('Triage pages use shared triage contract', () => {
     expect(setTriageColorMock).toHaveBeenCalledWith(TRIAGE_COLOR.ROT, { respiration: false });
   });
 
-  it('TriagePage3 assigns canonical red and yellow values', () => {
+  it('TriagePage3 assigns canonical red and yellow values', async () => {
     renderAt('/TriagePage3', <TriagePage3 />);
 
     expect(ensurePatientLocationMock).toHaveBeenCalledWith(12);
@@ -88,7 +89,8 @@ describe('Triage pages use shared triage contract', () => {
     fireEvent.click(screen.getByRole('button', { name: /blutung nicht stillbar/i }));
     expect(setTriageColorMock).toHaveBeenCalledWith(TRIAGE_COLOR.ROT, { blutung: false });
 
-    setTriageColorMock.mockReset();
+    cleanup();
+    setTriageColorMock.mockClear();
     renderAt('/TriagePage3', <TriagePage3 />, { patientId: 14, operationSceneId: 77 });
     fireEvent.click(screen.getByRole('button', { name: /blutung stillbar/i }));
     expect(setTriageColorMock).toHaveBeenCalledWith(TRIAGE_COLOR.GELB, { blutung: true });
@@ -118,9 +120,10 @@ describe('Triage pages use shared triage contract', () => {
     });
   });
 
-  it('passes completed triage result to body pages', () => {
+  it('passes completed triage result to body pages', async () => {
     renderAt('/TriagePage1', <TriagePage1 />, { patientId: 31, operationSceneId: 91 });
     fireEvent.click(screen.getByRole('button', { name: /patient gehfähig/i }));
+    await screen.findByText(/patient wurde mit der kategorie/i);
     fireEvent.click(screen.getByRole('button', { name: /körper markieren/i }));
     expect(navigateMock).toHaveBeenCalledWith('/ShowBodyFront', {
       state: { patientId: 31, operationSceneId: 91, returnTo: '/TriagePage1', triageResult: TRIAGE_COLOR.GRUEN },
@@ -130,6 +133,7 @@ describe('Triage pages use shared triage contract', () => {
     navigateMock.mockReset();
     renderAt('/TriagePage2', <TriagePage2 />, { patientId: 32, operationSceneId: 92 });
     fireEvent.click(screen.getByRole('button', { name: /atmung nicht suffizient/i }));
+    await screen.findByText(/patient wurde mit der kategorie/i);
     fireEvent.click(screen.getByRole('button', { name: /körper markieren/i }));
     expect(navigateMock).toHaveBeenCalledWith('/ShowBodyFront', {
       state: { patientId: 32, operationSceneId: 92, returnTo: '/TriagePage2', triageResult: TRIAGE_COLOR.ROT },
@@ -139,10 +143,28 @@ describe('Triage pages use shared triage contract', () => {
     navigateMock.mockReset();
     renderAt('/TriagePage3', <TriagePage3 />, { patientId: 33, operationSceneId: 93 });
     fireEvent.click(screen.getByRole('button', { name: /blutung stillbar/i }));
+    await screen.findByText(/patient wurde mit der kategorie/i);
     fireEvent.click(screen.getByRole('button', { name: /körper markieren/i }));
     expect(navigateMock).toHaveBeenCalledWith('/ShowBodyFront', {
       state: { patientId: 33, operationSceneId: 93, returnTo: '/TriagePage3', triageResult: TRIAGE_COLOR.GELB },
     });
+  });
+
+  it('does not show a completed category after a rejected save', async () => {
+    setTriageColorMock.mockResolvedValue(false);
+    renderAt('/TriagePage1', <TriagePage1 />);
+    fireEvent.click(screen.getByRole('button', { name: /patient gehfähig/i }));
+    await vi.waitFor(() => expect(setTriageColorMock).toHaveBeenCalled());
+    expect(screen.queryByText(/patient wurde mit der kategorie/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /patient gehfähig/i })).toBeInTheDocument();
+  });
+
+  it('does not navigate when saving respiration fails', async () => {
+    setRespirationMock.mockResolvedValue(false);
+    renderAt('/TriagePage2', <TriagePage2 />);
+    fireEvent.click(screen.getByRole('button', { name: /atmung suffizient/i }));
+    await vi.waitFor(() => expect(setRespirationMock).toHaveBeenCalledWith(true));
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('restores completed triage result from route state', () => {

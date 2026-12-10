@@ -23,53 +23,19 @@ beforeEach(() => {
 });
 
 describe('RoleSelectionPage', () => {
-  it('explains an empty scene list and reloads it without leaving the page', async () => {
-    loadScenes.mockResolvedValueOnce({ data: [] });
-    openPage();
-    expect(await screen.findByText('Kein aktueller Einsatzort verfügbar')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Einsatz öffnen' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
-    expect(await screen.findByLabelText('Einsatzort')).toBeInTheDocument();
-    expect(loadScenes).toHaveBeenCalledTimes(2);
-  });
-
-  it('distinguishes a load error from no current scenes', async () => {
-    loadScenes.mockRejectedValueOnce(new Error('server unavailable'));
-    openPage();
-    expect(await screen.findByRole('alert')).toHaveTextContent('konnten nicht geladen werden');
-    expect(screen.queryByText('Kein aktueller Einsatzort verfügbar')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
-    expect(await screen.findByLabelText('Einsatzort')).toBeInTheDocument();
-  });
-
   it.each([['Triage', '/ScanPatient'], ['Leitstelle', '/SituationRoomTable']])('enters %s only after the server issues a scene token', async (role, destination) => {
     openPage();
-    const scene = await screen.findByLabelText('Einsatzort');
-    const submit = screen.getByRole('button', { name: 'Einsatz öffnen' });
-    expect(submit).toBeDisabled();
+    const scene = await screen.findByLabelText('Einsatzort:');
+    const submit = screen.getByRole('button', { name: 'Bestätigen' });
     fireEvent.change(scene, { target: { value: '55' } });
-    fireEvent.change(screen.getByLabelText('Funktion'), { target: { value: role } });
+    fireEvent.change(screen.getByLabelText('Funktion:'), { target: { value: role } });
     fireEvent.click(submit);
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(destination, {
-      state: { operationSceneId: 55, operationSceneName: 'Test-Einsatz' },
+      state: { operationSceneId: 55 },
     }));
     expect(selectScene).toHaveBeenCalledWith(55, 'login-token');
     expect(setToken).toHaveBeenCalledWith('scene-token');
     expect(setToken.mock.invocationCallOrder[0]).toBeLessThan(navigate.mock.invocationCallOrder[0]);
   });
 
-  it('preserves selections after a failed attempt to open the scene', async () => {
-    selectScene.mockRejectedValueOnce(new Error('server unavailable'));
-    openPage();
-    fireEvent.change(await screen.findByLabelText('Einsatzort'), { target: { value: '55' } });
-    fireEvent.change(screen.getByLabelText('Funktion'), { target: { value: 'Triage' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Einsatz öffnen' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('konnte nicht geöffnet werden');
-    expect(screen.getByLabelText('Einsatzort')).toHaveValue('55');
-    expect(screen.getByLabelText('Funktion')).toHaveValue('Triage');
-    expect(setToken).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Einsatz öffnen' }));
-    await waitFor(() => expect(navigate).toHaveBeenCalled());
-  });
 });

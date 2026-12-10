@@ -74,6 +74,7 @@ it('replays a persisted signature after hydration', async () => {
       status: 'draft',
       updatedAt: '2026-01-02T10:00:00.000Z',
       finalizedAt: null,
+      pendingFields: { 'signatures.entlass_san_na': { value: 'data:image/png;base64,test-signature', changedAt: '2026-01-02T10:00:00.000Z', baseVersion: '0' } },
       formState: {
         incident: { ambulanzort: '', datum: null, uhrzeit_beginn: null, dnr_san_1: '', dnr_san_2: '', dnr_san_3: '', dnr_na: '', pls_nummer: '', funkrufname: '' },
         patient: { familienname: '', vorname: '', geschlecht: null, vers_nr: '', geburtsdatum: null, adresse: '', staat: '', telefon: '', arbeitgeber: '', versicherungstraeger: '', familienstand: '' },

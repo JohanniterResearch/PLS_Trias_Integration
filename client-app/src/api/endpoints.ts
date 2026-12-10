@@ -1,6 +1,5 @@
 import client from './client';
 import type { AuthResponse, Patient, OperationScene, BodyParts, GenerateQrCodesResponse } from '../types';
-import type { Page1PersistedRecord, Page1State } from '../features/ambulanzprotokoll-page1/page1State';
 import type { TriageColor } from '../types/triageColor';
 
 // Auth
@@ -40,31 +39,23 @@ export const verifyPatientQrCode = (qr_code: string, operationSceneId: number, t
   client.post<{ patientId: number }>('/v2/verify-patient-qr-code', { qr_code, operationSceneId }, { headers: { Authorization: `Bearer ${token}` } });
 
 // Body Parts
-export const saveBodyPart = (bodyPartId: string, isClicked: number, idpatient: number, token: string) =>
-  client.put('/save-body-part', { bodyPartId, isClicked, idpatient }, { headers: { Authorization: `Bearer ${token}` } });
+const bodyPartWrites = new Map<string, Promise<unknown>>();
+export const saveBodyPart = (bodyPartId: string, isClicked: number, idpatient: number, token: string) => {
+  const key = `${idpatient}:${bodyPartId}`;
+  const previous = bodyPartWrites.get(key) ?? Promise.resolve();
+  const request = previous.catch(() => undefined).then(() => client.put('/save-body-part',
+    { bodyPartId, isClicked: Number(isClicked), idpatient },
+    { headers: { Authorization: `Bearer ${token}` } }));
+  bodyPartWrites.set(key, request);
+  void request.finally(() => { if (bodyPartWrites.get(key) === request) bodyPartWrites.delete(key); }).catch(() => undefined);
+  return request;
+};
 
 export const getBodyParts = (idpatient: number, token: string) =>
   client.get<BodyParts>(`/get-body-parts?idpatient=${idpatient}`, { headers: { Authorization: `Bearer ${token}` } });
 
-// Ambulanzprotokoll page 1
-export const getAmbulanzprotokollPage1 = (patientId: number, token?: string) =>
-  client.get<Page1PersistedRecord | null>(`/v2/persons/${patientId}/ambulanzprotokoll-page1`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-  });
-
-export const putAmbulanzprotokollPage1 = (
-  patientId: number,
-  payload: {
-    formState: Page1State;
-    status: 'draft' | 'finalized';
-    finalizedAt: string | null;
-    updatedAt: string;
-  },
-  token?: string,
-) =>
-  client.put<Page1PersistedRecord>(`/v2/persons/${patientId}/ambulanzprotokoll-page1`, payload, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-  });
+// Ambulanzprotokoll page 1: use the same partial-update contract in both API entry points.
+export { getPage1 as getAmbulanzprotokollPage1, putPage1 as putAmbulanzprotokollPage1 } from '../features/ambulanzprotokoll-page1/page1Api';
 
 // QR Codes
 export const generatePatientQRCodes = (number: number, token: string) =>
