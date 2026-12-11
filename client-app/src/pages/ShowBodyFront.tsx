@@ -55,10 +55,10 @@ const ShowBodyFront = () => {
   return (
     <div className="bodyparts-container">
       {isLoading ? (
-        <p>Loading...</p>
+        <p>Wird geladen …</p>
       ) : (
         <>
-          <h1>Front</h1>
+          <h2>Vorderseite</h2>
           <svg
             className="body-svg"
             viewBox="0 0 105 201"

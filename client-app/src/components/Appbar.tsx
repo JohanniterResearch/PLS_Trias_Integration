@@ -1,6 +1,9 @@
 import '../styles/title.css';
+import { useWorkspaceLayout } from './workspaceContext';
 
 export default function Appbar() {
+  const embedded = useWorkspaceLayout();
+  if (embedded) return null;
   return (
     <div className="header">
       <div className="logo">

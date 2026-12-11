@@ -75,13 +75,13 @@ export default function CreateLoginQrCodesPage() {
             <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.85rem', marginBottom: '16px' }}>
               Geben Sie die gewünschte Anzahl an QR-Codes ein und klicken Sie auf &quot;Generieren&quot;.
             </p>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div className="workspace-form-actions" style={{ display: 'flex', gap: '10px' }}>
               <button type="submit" disabled={isLoading} className="btn-primary">
                 {isLoading ? 'Generiere...' : 'QR-Codes generieren'}
               </button>
               {generatedCodes.length > 0 && (
                 <button type="button" onClick={handlePrint} className="btn-secondary" style={{ whiteSpace: 'nowrap' }}>
-                  Als PDF drucken
+                  Drucken
                 </button>
               )}
             </div>

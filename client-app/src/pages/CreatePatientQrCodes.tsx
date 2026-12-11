@@ -50,7 +50,7 @@ export default function CreatePatientQrCodes() {
   };
 
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
+    <div className="workspace-qr-page" style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
       <h2>Patienten QR-Codes erzeugen</h2>
       <form onSubmit={handleGenerate}>
         <div style={{ marginBottom: '15px' }}>

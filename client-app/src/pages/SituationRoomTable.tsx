@@ -143,20 +143,7 @@ function SituationRoomTable() {
   };
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        top: '20%',
-        left: '0',
-        width: '100%',
-        textAlign: 'center',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: '0',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <div className="workspace-situation">
       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center', margin: '12px 0' }}>
         {TRIAGE_COLORS.map((color) =>
           colorCounts[color] > 0 ? (
@@ -206,7 +193,7 @@ function SituationRoomTable() {
           </span>
         )}
       </div>
-      <div>
+      <div className="workspace-table-scroll" role="region" aria-label="Patientenübersicht" tabIndex={0}>
         <table border={1} style={{ margin: 15 }}>
           <thead>
             <tr>
