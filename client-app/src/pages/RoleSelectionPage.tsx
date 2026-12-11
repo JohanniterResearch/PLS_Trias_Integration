@@ -101,8 +101,8 @@ export default function RoleSelectionPage() {
               </p>
 
               <div className="form-group">
-                <label>Einsatzort:</label>
-                <select value={selectedOperationScene} onChange={handleOptionChange} required>
+                <label htmlFor="operation-scene">Einsatzort:</label>
+                <select id="operation-scene" value={selectedOperationScene} onChange={handleOptionChange} required>
                   <option value="">Wählen Sie einen Einsatzort aus</option>
                   {existingOperationScenes.map((scene) => (
                     <option key={scene.idoperationScene} value={scene.idoperationScene}>
@@ -113,8 +113,8 @@ export default function RoleSelectionPage() {
               </div>
 
               <div className="form-group">
-                <label>Funktion:</label>
-                <select value={selectedRole} onChange={handleRoleChange} required>
+                <label htmlFor="operation-role">Funktion:</label>
+                <select id="operation-role" value={selectedRole} onChange={handleRoleChange} required>
                   <option value="">Rolle auswählen</option>
                   <option value="Triage">Triage</option>
                   <option value="Leitstelle">Leitstelle</option>

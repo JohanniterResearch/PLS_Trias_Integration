@@ -1,43 +1,23 @@
 import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../stores/authStore';
-import { IoIosLogOut } from 'react-icons/io';
-import { FaKey } from 'react-icons/fa';
 import Appbar from '../components/Appbar';
+import { useAuthStore } from '../stores/authStore';
 
 export default function AdminSettingsPage() {
   const navigate = useNavigate();
   const { setToken, setAdminToken } = useAuthStore();
-
-  const handleLogout = () => {
-    setToken(null);
-    setAdminToken(null);
-    window.location.reload();
-  };
-
-  const handleChangePassword = () => {
-    navigate('/ChangeAdminPasswordPage', {
-      state: { username: localStorage.getItem('Username') },
-    });
-  };
-
   return (
     <>
       <Appbar />
       <div className="page">
-        <div className="page-container">
+        <div className="page-container workspace-admin-grid">
           <div className="btn-row">
-            <button onClick={handleLogout} className="btn-action">
-              <IoIosLogOut /> Logout
-            </button>
-            <button onClick={handleChangePassword} className="btn-primary" style={{ width: 'auto' }}>
-              <FaKey style={{ marginRight: '6px' }} /> Passwort ändern
-            </button>
+            <button className="btn-action" onClick={() => { setToken(null); setAdminToken(null); window.location.reload(); }}>Logout</button>
+            <button className="btn-primary" style={{ width: 'auto' }} onClick={() => navigate('/ChangeAdminPasswordPage', { state: { username: localStorage.getItem('Username') } })}>Passwort ändern</button>
           </div>
-
           <div className="settings-section">
-            <p className="settings-section-title">Authorizierungs QR-Codes (Einsatzkräfte)</p>
+            <h2 className="settings-section-title">Login-QR-Codes</h2>
             <button onClick={() => navigate('/CreateLoginQrCodesPage')} className="wide-button">
-              QR-Codes für Authorizierung erzeugen
+              Login-Codes erstellen
             </button>
             <button onClick={() => navigate('/ShowUnusedLoginQrCodesPage')} className="wide-button">
               Nicht verwendete QR-Codes anzeigen
@@ -45,9 +25,9 @@ export default function AdminSettingsPage() {
           </div>
 
           <div className="settings-section">
-            <p className="settings-section-title">Patienten QR-Codes</p>
+            <h2 className="settings-section-title">Patienten-QR-Codes</h2>
             <button onClick={() => navigate('/CreatePatientQrCodePage')} className="wide-button">
-              Patienten QR-Codes erzeugen
+              Patienten-Codes erstellen
             </button>
             <button onClick={() => navigate('/ShowUnusedPatientQrCodesPage')} className="wide-button">
               Nicht verwendete QR-Codes anzeigen
@@ -55,16 +35,16 @@ export default function AdminSettingsPage() {
           </div>
 
           <div className="settings-section">
-            <p className="settings-section-title">Einsatzort</p>
+            <h2 className="settings-section-title">Einsatzorte</h2>
             <button onClick={() => navigate('/EditOperationScene')} className="wide-button" style={{ flex: '1 1 100%' }}>
               Einsatzort erstellen/bearbeiten
             </button>
           </div>
 
           <div className="settings-section">
-            <p className="settings-section-title">Admin-Management</p>
+            <h2 className="settings-section-title">Admin-Benutzer</h2>
             <button onClick={() => navigate('/CreateNewAdminUserPage')} className="wide-button" style={{ flex: '1 1 100%' }}>
-              Admin-User erstellen
+              Admin-Benutzer anlegen
             </button>
           </div>
         </div>

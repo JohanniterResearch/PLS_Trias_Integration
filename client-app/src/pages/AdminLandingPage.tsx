@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { adminLogin, devLogin } from '../api/endpoints';
-import Appbar from '../components/Appbar';
+import EntryLayout from '../components/EntryLayout';
 
 export default function AdminLandingPage() {
   const [formData, setFormData] = useState({ username: '', password: '' });
@@ -41,70 +41,46 @@ export default function AdminLandingPage() {
   };
 
   return (
-    <>
-      <Appbar />
-      <div className="auth-page">
-        <div className="auth-card">
-          <h2>Admin-Anmeldung</h2>
-          <p>Geben Sie Ihre Zugangsdaten ein, um sich als Admin anzumelden.</p>
-          {successMessage && <p className="msg-success">{successMessage}</p>}
-          {errorMessage && <p className="msg-error">{errorMessage}</p>}
-          <form onSubmit={handleAdminLogin}>
-            <div className="form-group">
-              <label htmlFor="username">Benutzername:</label>
-              <input
-                type="text"
-                id="username"
-                name="username"
-                value={formData.username}
-                placeholder="Geben Sie Ihren Benutzernamen ein"
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="password">Passwort:</label>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                value={formData.password}
-                placeholder="Geben Sie Ihr Passwort ein"
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-            <button type="submit" className="btn-primary">Anmelden</button>
-          </form>
-          <button onClick={() => navigate('/qrAuthenticator')} className="btn-secondary" style={{ marginTop: '12px', width: '100%' }}>
-            Zurück
-          </button>
-          {devButtonsEnabled && (
-            <div style={{ marginTop: '20px', textAlign: 'center' }}>
-              <button
-                onClick={async () => {
-                  try {
-                    const { data } = await devLogin('admin');
-                    if (data.token) {
-                      setToken(null);
-                      setAdminToken(data.token);
-                      navigate('/AdminSettingsPage');
-                    } else {
-                      setError('DEV-Login fehlgeschlagen: ungültige Antwort.');
-                    }
-                  } catch (error) {
-                    console.error('Dev login error:', error);
-                    setError('DEV-Login fehlgeschlagen. Ist Features:EnableDevLogin aktiv?');
-                  }
-                }}
-                style={{ background: '#e53e3e', color: 'white', padding: '10px 20px', border: '2px dashed #feb2b2', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}
-              >
-                DEV: Skip to Admin Settings
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </>
+    <EntryLayout eyebrow="Verwaltung" title="Admin-Anmeldung"
+      description="Melden Sie sich an, um Einsatzorte, Zugänge und QR-Codes zu verwalten."
+      navigation={{ to: '/qrAuthenticator', label: 'Zur Anmeldung', back: true }}>
+      <section className="entry-card" aria-label="Admin-Zugangsdaten">
+        {successMessage && <p className="msg-success" role="status">{successMessage}</p>}
+        {errorMessage && <p className="msg-error" role="alert">{errorMessage}</p>}
+        <form onSubmit={handleAdminLogin}>
+          <div className="entry-field">
+            <label htmlFor="username">Benutzername</label>
+            <input type="text" id="username" name="username" autoComplete="username"
+              value={formData.username} onChange={handleInputChange} required />
+          </div>
+          <div className="entry-field">
+            <label htmlFor="password">Passwort</label>
+            <input type="password" id="password" name="password" autoComplete="current-password"
+              value={formData.password} onChange={handleInputChange} required />
+          </div>
+          <button type="submit" className="entry-button entry-button--primary">Anmelden</button>
+        </form>
+      </section>
+      <p className="entry-help">Sie sind als Einsatzkraft tätig? Verwenden Sie die Anmeldung mit Ihrem QR-Code oder Ihren Benutzerzugangsdaten.</p>
+      {devButtonsEnabled && (
+        <details className="entry-dev">
+          <summary>Entwicklungshilfen · nur lokal</summary>
+          <button type="button" className="entry-button" onClick={async () => {
+            try {
+              const { data } = await devLogin('admin');
+              if (data.token) {
+                setToken(null);
+                setAdminToken(data.token);
+                navigate('/AdminSettingsPage');
+              } else {
+                setError('DEV-Login fehlgeschlagen: ungültige Antwort.');
+              }
+            } catch {
+              setError('DEV-Login fehlgeschlagen.');
+            }
+          }}>DEV: Skip to Admin Settings</button>
+        </details>
+      )}
+    </EntryLayout>
   );
 }
