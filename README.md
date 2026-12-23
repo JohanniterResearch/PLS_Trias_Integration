@@ -69,3 +69,9 @@ rejected changes. Development startup applies the required database migration.
 
 See [Patient change history (German)](PATIENT_CHANGE_HISTORY.md) for the rules,
 request format and history API.
+
+## License
+
+Copyright (c) 2026 Johanniter Österreich Ausbildung und Forschung gemeinnützige GmbH
+
+Licensed under the EUPL-1.2-or-later.
